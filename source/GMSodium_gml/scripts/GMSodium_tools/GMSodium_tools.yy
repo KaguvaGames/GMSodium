@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMSodium_tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMSodium_tools",
+  "parent":{"name":"GMSodium","path":"folders/GMSodium.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

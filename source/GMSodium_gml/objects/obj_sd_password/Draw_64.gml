@@ -1,0 +1,21 @@
+sd_draw_header("Password hashing", "Argon2id: sodium_pwhash_str_async / sodium_pwhash_str_verify_async (worker thread), sodium_pwhash_str_needs_rehash.");
+var _x = 24, _y = 70;
+password = sd_ui_field(_x, _y, 560, "password to hash", password, "pw_pass", true);
+if (sd_ui_button(_x + 580, _y + 22, 200, 32, busy > 0 ? "working..." : "Hash (async)")) do_hash();
+if (sd_ui_button(_x + 796, _y + 22, 300, 32, strong ? "Limits: Moderate 256 MiB" : "Limits: Interactive 64 MiB", strong)) strong = !strong;
+_y += 70;
+var _rehash = (hash == "") ? "" : ((sodium_pwhash_str_needs_rehash(hash, ops(), mem()) == 1) ? "yes: made with other limits" : "no");
+_y = sd_ui_rows(_x, _y, [["hash string", hash], ["time", (hash == "") ? "" : string(round(hash_ms)) + " ms"], ["needs rehash", _rehash]], 160, 1060);
+_y += 16;
+attempt = sd_ui_field(_x, _y, 560, "password to check against the hash", attempt, "pw_try", true);
+if (sd_ui_button(_x + 580, _y + 22, 200, 32, "Check (async)")) do_verify();
+sd_ui_text(_x + 800, _y + 28, verdict, verdict_ok ? SD_COL_OK : SD_COL_BAD);
+_y += 76;
+// a spinner proves the game keeps running while Argon2 works
+var _a = current_time / 3;
+draw_set_colour(busy > 0 ? SD_COL_ACCENT : SD_COL_DIM);
+draw_circle(_x + 20 + lengthdir_x(14, _a), _y + 20 + lengthdir_y(14, _a), 5, false);
+sd_ui_text(_x + 50, _y + 10, busy > 0 ? "hashing on a worker thread: the game keeps running" : "idle", SD_COL_DIM);
+_y += 50;
+_y = sd_ui_para(_x, _y, "The hash string holds the algorithm, its limits and a random salt: store it whole, compare with sodium_pwhash_str_verify (constant time). When sodium_pwhash_str_needs_rehash says yes after a successful login, hash the password again with the new limits and store that.", 1230);
+_y = sd_ui_para(_x, _y + 8, "Player accounts: hash and check passwords on your server, never only in the game. In the game, use it for a local lock, or sodium_pwhash to turn a passphrase into a 32-byte key (for example to encrypt an export). Interactive limits take about 64 MiB of memory; Moderate 256 MiB (too much for many phones and for the web).", 1230);

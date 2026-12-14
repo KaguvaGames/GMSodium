@@ -1,0 +1,111 @@
+// ##### extgen :: Auto-generated file do not edit!! #####
+
+#pragma once
+#include "core/GMExtUtils.h"
+
+// Internal function used for fetching dispatched function calls to GML
+GMEXPORT double __EXT_NATIVE__GMSodium_invocation_handler(char* __ret_buffer, double __ret_buffer_length);
+
+// Internal function used for queueing buffers to native code
+GMEXPORT double __EXT_NATIVE__GMSodium_queue_buffer(char* __arg_buffer, double __arg_buffer_length);
+
+GMEXPORT double __EXT_NATIVE__sodium_init();
+GMEXPORT double __EXT_NATIVE__sodium_shutdown();
+GMEXPORT double __EXT_NATIVE__sodium_is_ready();
+GMEXPORT double __EXT_NATIVE__sodium_on_ready(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_get_version();
+GMEXPORT double __EXT_NATIVE__sodium_last_error_code();
+GMEXPORT char* __EXT_NATIVE__sodium_last_error();
+GMEXPORT double __EXT_NATIVE__sodium_handle_count();
+GMEXPORT double __EXT_NATIVE__sodium_is_valid(double handle);
+GMEXPORT double __EXT_NATIVE__sodium_free(double handle);
+GMEXPORT double __EXT_NATIVE__sodium_randombytes_buf(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_randombytes_buf_deterministic(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_randombytes_uniform(double upper_bound);
+GMEXPORT double __EXT_NATIVE__sodium_randombytes_random();
+GMEXPORT char* __EXT_NATIVE__sodium_bin2hex(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hex2bin(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_bin2base64(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_base642bin(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_base64_decoded_size(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_memcmp(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_compare(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_is_zero(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_memzero(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_increment(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_generichash(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_generichash_keyed(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_generichash_keygen(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_generichash_init(double hash_size);
+GMEXPORT double __EXT_NATIVE__sodium_generichash_init_keyed(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hash_update(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hash_final(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_generichash_string(char* text, double hash_size);
+GMEXPORT double __EXT_NATIVE__sodium_sha256(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sha512(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sha256_init();
+GMEXPORT double __EXT_NATIVE__sodium_sha512_init();
+GMEXPORT char* __EXT_NATIVE__sodium_sha256_string(char* text);
+GMEXPORT char* __EXT_NATIVE__sodium_sha512_string(char* text);
+GMEXPORT double __EXT_NATIVE__sodium_hmac_sha256(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hmac_sha512(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hmac_sha256_verify(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hmac_sha512_verify(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hmac_sha256_init(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_hmac_sha512_init(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_hmac_sha256_string(char* text, char* key);
+GMEXPORT double __EXT_NATIVE__sodium_auth(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_auth_verify(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_auth_keygen(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_shorthash(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_pwhash_str(char* password, double opslimit, double memlimit);
+GMEXPORT double __EXT_NATIVE__sodium_pwhash_str_verify(char* hash, char* password);
+GMEXPORT double __EXT_NATIVE__sodium_pwhash_str_needs_rehash(char* hash, double opslimit, double memlimit);
+GMEXPORT double __EXT_NATIVE__sodium_pwhash_str_async(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_pwhash_str_verify_async(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_pwhash(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretbox_keygen(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretbox_easy(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretbox_open_easy(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_secretbox_encrypt_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_secretbox_decrypt_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_aead_keygen(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_aead_encrypt(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_aead_decrypt(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_aead_encrypt_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_aead_decrypt_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_keypair(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_seed_keypair(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_public_from_secret(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_easy(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_open_easy(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_seal(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_box_seal_open(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_box_seal_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_box_seal_open_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_keypair(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_seed_keypair(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_public_from_secret(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_open(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_detached(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_verify_detached(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_init();
+GMEXPORT double __EXT_NATIVE__sodium_sign_final_create(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_final_verify(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT char* __EXT_NATIVE__sodium_sign_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_sign_verify_string(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_kx_keypair(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_kx_seed_keypair(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_kx_client_session_keys(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_kx_server_session_keys(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_kdf_keygen(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_kdf_derive_from_key(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_keygen(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_init_push(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_push(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_init_pull(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_pull(char* __arg_buffer, double __arg_buffer_length);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_last_tag(double handle);
+GMEXPORT double __EXT_NATIVE__sodium_secretstream_rekey(double handle);
+

@@ -1,0 +1,625 @@
+[gml_api]
+module GMSodium;
+
+// GMSodium: modern, easy-to-use cryptography for GameMaker, powered by libsodium (ISC licence).
+//
+// Windows, macOS, Linux, Android and iOS use libsodium compiled into the extension. HTML5 uses libsodium.js (the same
+// C code compiled to WebAssembly) with the same API and byte-for-byte the same results.
+//
+// How data goes in and out
+//  - Binary data lives in GameMaker buffers. A variable-length input is (buffer, offset, size); a fixed-size input
+//    (key, nonce, public key, signature, salt, header, seed) is (buffer, offset) and the extension reads exactly the
+//    size given in SodiumSize (SodiumSize.SecretboxKey = 32 bytes...). Outputs are written to (buffer, offset).
+//  - Functions that write return the number of bytes written (>= 0) or a negative SodiumError. The output buffer must
+//    already be big enough (buffer_get_size - offset >= the size needed): nothing is resized.
+//  - The extension writes straight into the buffer's memory, which does not move GameMaker's "used size" of the
+//    buffer. Read results with buffer_peek / buffer_read, or make output buffers with sodium_buffer_create(), which
+//    are filled so their used size is their whole size (needed before buffer_copy, buffer_save, buffer_base64_encode).
+//  - Text helpers (hex, base64, *_string functions) take and return GameMaker strings (UTF-8).
+//  - Checks return bool: true = valid. Every call also sets sodium_last_error_code() / sodium_last_error().
+//
+// HTML5: libsodium.js loads asynchronously. Until sodium_is_ready() is true, calls fail with NotReady; use
+// sodium_on_ready(callback) to start crypto work. Native platforms are ready before the first step.
+//
+// NEVER put a secret key in a game build: anyone can extract it. Ship public keys only (signature verification,
+// sealed boxes to your server). See the README's security notes.
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+enum SodiumError : int32
+{
+    Ok = 0,
+    InvalidArgument = -1,   // a size out of range, an offset outside the buffer, a bad tag or limit
+    BufferTooSmall = -2,    // the output does not fit at that offset (the message says how many bytes are needed)
+    VerifyFailed = -3,      // wrong key, forged or damaged data: decryption, opening or verification failed
+    InvalidHandle = -4,     // not a live state handle (or a handle of another kind)
+    NotReady = -5,          // HTML5: libsodium.js is still loading (see sodium_on_ready)
+    OutOfMemory = -6,       // password hashing could not get its memory
+    InvalidEncoding = -7,   // not valid hex / base64 / password hash string
+    Failed = -8,            // libsodium refused for another reason (see sodium_last_error)
+    Busy = -9               // too many password hashes running at once (16)
+}
+
+// Sizes in bytes (the libsodium constants: crypto_secretbox_KEYBYTES...)
+[global, bind = typed_gml]
+enum SodiumSize : int32
+{
+    SecretboxKey = 32,
+    SecretboxNonce = 24,
+    SecretboxMac = 16,          // ciphertext = message + 16
+    AeadKey = 32,               // XChaCha20-Poly1305-IETF
+    AeadNonce = 24,
+    AeadTag = 16,               // ciphertext = message + 16
+    BoxPublicKey = 32,          // X25519
+    BoxSecretKey = 32,
+    BoxSeed = 32,
+    BoxNonce = 24,
+    BoxMac = 16,                // ciphertext = message + 16
+    BoxSeal = 48,               // sealed ciphertext = message + 48
+    SignPublicKey = 32,         // Ed25519
+    SignSecretKey = 64,         // seed (32) + public key (32)
+    SignSeed = 32,
+    Signature = 64,
+    KxPublicKey = 32,
+    KxSecretKey = 32,
+    KxSeed = 32,
+    KxSessionKey = 32,
+    KdfKey = 32,
+    KdfContext = 8,             // context: exactly 8 characters (ASCII)
+    KdfSubkeyMin = 16,
+    KdfSubkeyMax = 64,
+    Generichash = 32,           // BLAKE2b: recommended output size
+    GenerichashMin = 16,
+    GenerichashMax = 64,
+    GenerichashKey = 32,        // recommended key size
+    GenerichashKeyMin = 16,
+    GenerichashKeyMax = 64,
+    Sha256 = 32,
+    Sha512 = 64,
+    HmacSha256 = 32,
+    HmacSha512 = 64,
+    HmacKey = 32,               // recommended (HMAC takes any key size)
+    Auth = 32,                  // crypto_auth: HMAC-SHA-512-256
+    AuthKey = 32,
+    ShorthashKey = 16,          // SipHash-2-4
+    Shorthash = 8,
+    PwhashSalt = 16,
+    PwhashMin = 16,             // smallest key sodium_pwhash derives
+    PwhashStr = 128,            // longest sodium_pwhash_str string
+    SecretstreamKey = 32,
+    SecretstreamHeader = 24,
+    SecretstreamOverhead = 17,  // each pushed chunk grows by 17 bytes
+    RandomSeed = 32,
+    ScalarmultBytes = 32
+}
+
+// Password hashing cost (crypto_pwhash_OPSLIMIT_* / MEMLIMIT_*). Use one Ops* with the Mem* of the same name.
+// Interactive: logins (~0.1-0.3 s, 64 MiB). Moderate: ~1 s, 256 MiB. Sensitive: several seconds, 1 GiB (not for web).
+[global, bind = typed_gml]
+enum SodiumPwhashLimit : int32
+{
+    OpsMin = 1,
+    OpsInteractive = 2,
+    OpsModerate = 3,
+    OpsSensitive = 4,
+    MemMin = 8192,
+    MemInteractive = 67108864,
+    MemModerate = 268435456,
+    MemSensitive = 1073741824
+}
+
+// sodium_pwhash's algorithm
+[global, bind = typed_gml]
+enum SodiumPwhashAlg : int32
+{
+    Argon2i13 = 1,
+    Argon2id13 = 2      // the default and recommended one
+}
+
+// Base64 flavours (sodium_base64_VARIANT_*)
+[global, bind = typed_gml]
+enum SodiumBase64 : int32
+{
+    Original = 1,               // + / with = padding (what buffer_base64_encode makes)
+    OriginalNoPadding = 3,
+    UrlSafe = 5,                // - _ with = padding
+    UrlSafeNoPadding = 7        // for URLs and file names
+}
+
+// Secretstream chunk tags (crypto_secretstream_xchacha20poly1305_TAG_*)
+[global, bind = typed_gml]
+enum SodiumStreamTag : int32
+{
+    Message = 0,    // an ordinary chunk
+    Push = 1,       // ends a set of chunks (a message inside the stream)
+    Rekey = 2,      // forget the old key after this chunk
+    Final = 3       // the last chunk: anything after it is an attack
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------------------------------------------------
+
+// sodium_on_ready's callback argument
+[global]
+class `[[SodiumReadyResult]]` prototype Object
+{
+    // true when libsodium is ready to use
+    [field] property success : bool { get; set; }
+    // SodiumError: Ok, or Failed when libsodium.js could not start (old browser, blocked WebAssembly)
+    [field, type_hint = `SodiumError`]
+    property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+    // sodium_get_version()
+    [field] property version : string { get; set; }
+}
+
+// The callback argument of sodium_pwhash_str_async / sodium_pwhash_str_verify_async
+[global]
+class `[[SodiumPwhashResult]]` prototype Object
+{
+    // the number the *_async call returned
+    [field] property request : int32 { get; set; }
+    // true when the work was done: the hash was made, or the password was checked (see `valid`)
+    [field] property success : bool { get; set; }
+    // SodiumError: Ok, OutOfMemory, InvalidEncoding, InvalidArgument, NotReady...
+    [field, type_hint = `SodiumError`]
+    property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+    // sodium_pwhash_str_async: the hash string to store ("" on failure)
+    [field] property hash : string { get; set; }
+    // sodium_pwhash_str_verify_async: true when the password matches the hash
+    [field] property valid : bool { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Library
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Starts libsodium (sodium_init). Runs by itself at game start; calling it again does nothing. Returns Ok
+// (NotReady on HTML5 while libsodium.js loads).
+[global, start_fn, bind = typed_gml]
+function sodium_init() : int32;
+
+// Frees every state handle and forgets pending callbacks. Runs by itself at game end.
+[global, finish_fn, bind = typed_gml]
+function sodium_shutdown() : unit;
+
+// true once libsodium can be used (always on native platforms; on HTML5 when libsodium.js has loaded)
+[global, bind = typed_gml]
+function sodium_is_ready() : bool;
+
+// Calls `callback(SodiumReadyResult)` once libsodium is ready (next frame on native platforms), or failed to load.
+// Always called exactly once. Returns Ok.
+[global, bind = typed_gml]
+function sodium_on_ready(callback : func) : int32;
+
+// "GMSodium 1.0.0 (libsodium 1.0.22)"; HTML5: "GMSodium 1.0.0 (libsodium.js ..., WebAssembly)"
+[global, bind = typed_gml]
+function sodium_get_version() : string;
+
+// SodiumError of the last call (Ok when it worked)
+[global, bind = typed_gml]
+function sodium_last_error_code() : int32;
+
+// Message of the last call that failed ("" after a call that worked)
+[global, bind = typed_gml]
+function sodium_last_error() : string;
+
+// How many state handles (streaming hashes, signatures, secretstreams) are open
+[global, bind = typed_gml]
+function sodium_handle_count() : int32;
+
+// true while `handle` is a live state handle
+[global, bind = typed_gml]
+function sodium_is_valid(handle : int32) : bool;
+
+// Frees a state handle (and wipes its memory). Returns Ok or InvalidHandle. The *_final functions free it themselves.
+[global, bind = typed_gml]
+function sodium_free(handle : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Random data (the OS's secure random generator; on HTML5 crypto.getRandomValues)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Fills `size` bytes at `offset` with unpredictable random bytes. Returns the bytes written.
+[global, bind = typed_gml]
+function sodium_randombytes_buf([type_hint=buffer] out : gmval, offset : int32, size : int32) : int32;
+
+// The same `seed` (SodiumSize.RandomSeed bytes) always gives the same bytes, on every platform.
+// For tests and procedural content, never for keys an attacker could guess the seed of.
+[global, bind = typed_gml]
+function sodium_randombytes_buf_deterministic([type_hint=buffer] out : gmval, offset : int32, size : int32, [type_hint=buffer] seed : gmval, seed_offset : int32) : int32;
+
+// A uniform random integer from 0 to upper_bound - 1 (upper_bound 1..4294967295), with no modulo bias. -1 on error.
+[global, bind = typed_gml]
+function sodium_randombytes_uniform(upper_bound : real) : real;
+
+// A random 32-bit unsigned integer (0..4294967295)
+[global, bind = typed_gml]
+function sodium_randombytes_random() : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Helpers: hex, base64, constant-time comparisons, wiping
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Lower-case hex of `size` bytes ("" when size is 0 or on error)
+[global, bind = typed_gml]
+function sodium_bin2hex([type_hint=buffer] data : gmval, offset : int32, size : int32) : string;
+
+// Decodes hex (either case, no spaces) into `out` at `offset`. Returns the bytes written, or InvalidEncoding /
+// BufferTooSmall.
+[global, bind = typed_gml]
+function sodium_hex2bin(hex : string, [type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// Base64 of `size` bytes, in one of the SodiumBase64 variants
+[global, bind = typed_gml]
+function sodium_bin2base64([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=`SodiumBase64`] variant : int32) : string;
+
+// Decodes base64 (of that variant) into `out` at `offset`. Returns the bytes written, or InvalidEncoding /
+// BufferTooSmall. Whitespace is not allowed.
+[global, bind = typed_gml]
+function sodium_base642bin(base64 : string, [type_hint=`SodiumBase64`] variant : int32, [type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// How many bytes sodium_base642bin would write (negative SodiumError when the text is not valid base64)
+[global, bind = typed_gml]
+function sodium_base64_decoded_size(base64 : string, [type_hint=`SodiumBase64`] variant : int32) : int32;
+
+// true when the two byte ranges are equal. Takes the same time wherever they differ (use it for MACs and tokens).
+[global, bind = typed_gml]
+function sodium_memcmp([type_hint=buffer] a : gmval, a_offset : int32, [type_hint=buffer] b : gmval, b_offset : int32, size : int32) : bool;
+
+// Compares two little-endian numbers of `size` bytes (nonces, counters) in constant time: -1, 0 or 1. -2 on error.
+[global, bind = typed_gml]
+function sodium_compare([type_hint=buffer] a : gmval, a_offset : int32, [type_hint=buffer] b : gmval, b_offset : int32, size : int32) : int32;
+
+// true when every byte of the range is zero (constant time)
+[global, bind = typed_gml]
+function sodium_is_zero([type_hint=buffer] data : gmval, offset : int32, size : int32) : bool;
+
+// Overwrites the range with zeros in a way the compiler cannot skip. Wipe keys and plain text when done with them.
+[global, bind = typed_gml]
+function sodium_memzero([type_hint=buffer] data : gmval, offset : int32, size : int32) : int32;
+
+// Adds 1 to a little-endian number of `size` bytes (a nonce counter), in constant time
+[global, bind = typed_gml]
+function sodium_increment([type_hint=buffer] data : gmval, offset : int32, size : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Generic hashing: BLAKE2b (crypto_generichash), keyed or not, 16..64 byte output
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Hashes `size` bytes into `hash_size` bytes (16..64, SodiumSize.Generichash = 32 recommended) at out/out_offset.
+[global, bind = typed_gml]
+function sodium_generichash([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] out : gmval, out_offset : int32, hash_size : int32) : int32;
+
+// Keyed BLAKE2b (a MAC): key of key_size bytes (16..64; 32 recommended).
+[global, bind = typed_gml]
+function sodium_generichash_keyed([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, key_size : int32, [type_hint=buffer] out : gmval, out_offset : int32, hash_size : int32) : int32;
+
+// A random BLAKE2b key (SodiumSize.GenerichashKey bytes)
+[global, bind = typed_gml]
+function sodium_generichash_keygen([type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// Streaming BLAKE2b, for data that arrives in pieces. Returns a state handle (> 0) or a negative SodiumError.
+[global, bind = typed_gml]
+function sodium_generichash_init(hash_size : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_generichash_init_keyed([type_hint=buffer] key : gmval, key_offset : int32, key_size : int32, hash_size : int32) : int32;
+
+// Adds `size` bytes to a streaming state (generichash, sha256, sha512, hmac_sha256, hmac_sha512 or sign)
+[global, bind = typed_gml]
+function sodium_hash_update(handle : int32, [type_hint=buffer] data : gmval, offset : int32, size : int32) : int32;
+
+// Writes the result of a streaming hash (generichash, sha256, sha512, hmac_sha256, hmac_sha512) and frees the
+// state. Returns the bytes written.
+[global, bind = typed_gml]
+function sodium_hash_final(handle : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// BLAKE2b of a text as lower-case hex (hash_size 16..64)
+[global, bind = typed_gml]
+function sodium_generichash_string(text : string, hash_size : int32) : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// SHA-2, HMAC, crypto_auth, SipHash
+// ---------------------------------------------------------------------------------------------------------------------
+
+// SHA-256 (32 bytes) / SHA-512 (64 bytes) of `size` bytes
+[global, bind = typed_gml]
+function sodium_sha256([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_sha512([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Streaming SHA-256 / SHA-512: feed with sodium_hash_update, finish with sodium_hash_final
+[global, bind = typed_gml]
+function sodium_sha256_init() : int32;
+
+[global, bind = typed_gml]
+function sodium_sha512_init() : int32;
+
+// SHA-256 / SHA-512 of a text as lower-case hex
+[global, bind = typed_gml]
+function sodium_sha256_string(text : string) : string;
+
+[global, bind = typed_gml]
+function sodium_sha512_string(text : string) : string;
+
+// HMAC-SHA-256 (32 bytes) / HMAC-SHA-512 (64 bytes) with a key of any size (32 bytes recommended)
+[global, bind = typed_gml]
+function sodium_hmac_sha256([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, key_size : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_hmac_sha512([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, key_size : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// true when `mac` (32 / 64 bytes) is the HMAC of the data (constant-time check)
+[global, bind = typed_gml]
+function sodium_hmac_sha256_verify([type_hint=buffer] mac : gmval, mac_offset : int32, [type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, key_size : int32) : bool;
+
+[global, bind = typed_gml]
+function sodium_hmac_sha512_verify([type_hint=buffer] mac : gmval, mac_offset : int32, [type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, key_size : int32) : bool;
+
+// Streaming HMAC: feed with sodium_hash_update, finish with sodium_hash_final
+[global, bind = typed_gml]
+function sodium_hmac_sha256_init([type_hint=buffer] key : gmval, key_offset : int32, key_size : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_hmac_sha512_init([type_hint=buffer] key : gmval, key_offset : int32, key_size : int32) : int32;
+
+// HMAC-SHA-256 of a text with a text key, as lower-case hex (web APIs that sign requests this way)
+[global, bind = typed_gml]
+function sodium_hmac_sha256_string(text : string, key : string) : string;
+
+// crypto_auth (HMAC-SHA-512-256): SodiumSize.Auth bytes with a SodiumSize.AuthKey key
+[global, bind = typed_gml]
+function sodium_auth([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_auth_verify([type_hint=buffer] mac : gmval, mac_offset : int32, [type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32) : bool;
+
+[global, bind = typed_gml]
+function sodium_auth_keygen([type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// SipHash-2-4 (crypto_shorthash): an 8-byte keyed hash for hash tables and short ids, not a MAC
+[global, bind = typed_gml]
+function sodium_shorthash([type_hint=buffer] data : gmval, offset : int32, size : int32, [type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Password hashing: Argon2id (crypto_pwhash)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Hashes a password for storage: "$argon2id$v=19$m=65536,t=2,p=1$..." (salt and settings included). "" on error.
+// opslimit / memlimit: SodiumPwhashLimit (OpsInteractive + MemInteractive for logins). Blocks the calling thread:
+// use sodium_pwhash_str_async in a running game.
+[global, bind = typed_gml]
+function sodium_pwhash_str(password : string, opslimit : real, memlimit : real) : string;
+
+// true when `password` matches a sodium_pwhash_str hash
+[global, bind = typed_gml]
+function sodium_pwhash_str_verify(hash : string, password : string) : bool;
+
+// 1 when the hash was made with other limits (hash the password again at the next login), 0 when not, -1 when the
+// text is not a valid hash
+[global, bind = typed_gml]
+function sodium_pwhash_str_needs_rehash(hash : string, opslimit : real, memlimit : real) : int32;
+
+// Same as sodium_pwhash_str on a worker thread (HTML5: one step later); calls `callback(SodiumPwhashResult)` exactly
+// once. Returns a request number (> 0), or a negative SodiumError (then the callback still runs, with the error).
+[global, bind = typed_gml]
+function sodium_pwhash_str_async(password : string, opslimit : real, memlimit : real, callback : func) : int32;
+
+[global, bind = typed_gml]
+function sodium_pwhash_str_verify_async(hash : string, password : string, callback : func) : int32;
+
+// Derives a key of `key_size` bytes (16 or more) from a password and a salt (SodiumSize.PwhashSalt bytes; store it
+// with the data). The same password + salt + limits always give the same key. Returns the bytes written.
+[global, bind = typed_gml]
+function sodium_pwhash([type_hint=buffer] out : gmval, out_offset : int32, key_size : int32, password : string, [type_hint=buffer] salt : gmval, salt_offset : int32, opslimit : real, memlimit : real, [type_hint=`SodiumPwhashAlg`] alg : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Secret-key encryption: secretbox (XSalsa20-Poly1305)
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sodium_secretbox_keygen([type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// Encrypts `msg_size` bytes; writes msg_size + SodiumSize.SecretboxMac bytes. Never use a nonce twice with one key:
+// take a random nonce (sodium_randombytes_buf) every time and send it with the ciphertext.
+[global, bind = typed_gml]
+function sodium_secretbox_easy([type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] nonce : gmval, nonce_offset : int32, [type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Decrypts and checks; writes cipher_size - SodiumSize.SecretboxMac bytes, or returns VerifyFailed.
+[global, bind = typed_gml]
+function sodium_secretbox_open_easy([type_hint=buffer] cipher : gmval, cipher_offset : int32, cipher_size : int32, [type_hint=buffer] nonce : gmval, nonce_offset : int32, [type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Text in, base64 out: a random nonce + the secretbox of the UTF-8 text, as base64 (Original). "" on error.
+[global, bind = typed_gml]
+function sodium_secretbox_encrypt_string(text : string, [type_hint=buffer] key : gmval, key_offset : int32) : string;
+
+// Opens what sodium_secretbox_encrypt_string made. "" when it fails: sodium_last_error_code() says why
+// (VerifyFailed: wrong key or changed data).
+[global, bind = typed_gml]
+function sodium_secretbox_decrypt_string(base64 : string, [type_hint=buffer] key : gmval, key_offset : int32) : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Authenticated encryption with additional data: XChaCha20-Poly1305-IETF
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sodium_aead_keygen([type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// Encrypts `msg_size` bytes and authenticates them together with `ad_size` bytes of additional data (sent in clear:
+// a packet header, a player id; ad_size may be 0). Writes msg_size + SodiumSize.AeadTag bytes. Random 24-byte nonces
+// are safe with XChaCha20.
+[global, bind = typed_gml]
+function sodium_aead_encrypt([type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] ad : gmval, ad_offset : int32, ad_size : int32, [type_hint=buffer] nonce : gmval, nonce_offset : int32, [type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Decrypts and checks (ciphertext and additional data). Writes cipher_size - SodiumSize.AeadTag bytes, or returns
+// VerifyFailed.
+[global, bind = typed_gml]
+function sodium_aead_decrypt([type_hint=buffer] cipher : gmval, cipher_offset : int32, cipher_size : int32, [type_hint=buffer] ad : gmval, ad_offset : int32, ad_size : int32, [type_hint=buffer] nonce : gmval, nonce_offset : int32, [type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Text in, base64 out: random nonce + ciphertext of `text`, authenticated with `ad` (text, may be ""). "" on error.
+[global, bind = typed_gml]
+function sodium_aead_encrypt_string(text : string, ad : string, [type_hint=buffer] key : gmval, key_offset : int32) : string;
+
+[global, bind = typed_gml]
+function sodium_aead_decrypt_string(base64 : string, ad : string, [type_hint=buffer] key : gmval, key_offset : int32) : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Public-key encryption: box (X25519 + XSalsa20-Poly1305) and sealed boxes
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A new key pair: public key (32) and secret key (32)
+[global, bind = typed_gml]
+function sodium_box_keypair([type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32) : int32;
+
+// The key pair of a seed (SodiumSize.BoxSeed bytes): the same seed gives the same keys
+[global, bind = typed_gml]
+function sodium_box_seed_keypair([type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] seed : gmval, seed_offset : int32) : int32;
+
+// The public key of an X25519 secret key (crypto_scalarmult_base)
+[global, bind = typed_gml]
+function sodium_box_public_from_secret([type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Encrypts for the owner of `public_key`, as the owner of `secret_key` (the receiver knows who wrote it).
+// Writes msg_size + SodiumSize.BoxMac bytes.
+[global, bind = typed_gml]
+function sodium_box_easy([type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] nonce : gmval, nonce_offset : int32, [type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Opens a box from the owner of `public_key` with your `secret_key`. VerifyFailed when it was not from them.
+[global, bind = typed_gml]
+function sodium_box_open_easy([type_hint=buffer] cipher : gmval, cipher_offset : int32, cipher_size : int32, [type_hint=buffer] nonce : gmval, nonce_offset : int32, [type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Anonymous encryption to a public key (only the secret key's owner can open it; the sender stays unknown).
+// Writes msg_size + SodiumSize.BoxSeal bytes. The way for a game to send something only your server can read.
+[global, bind = typed_gml]
+function sodium_box_seal([type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_box_seal_open([type_hint=buffer] cipher : gmval, cipher_offset : int32, cipher_size : int32, [type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Text in, base64 out: a sealed box of the UTF-8 text. "" on error.
+[global, bind = typed_gml]
+function sodium_box_seal_string(text : string, [type_hint=buffer] public_key : gmval, public_offset : int32) : string;
+
+[global, bind = typed_gml]
+function sodium_box_seal_open_string(base64 : string, [type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32) : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Signatures: Ed25519 (crypto_sign)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A new key pair: public key (32) and secret key (64)
+[global, bind = typed_gml]
+function sodium_sign_keypair([type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_sign_seed_keypair([type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] seed : gmval, seed_offset : int32) : int32;
+
+// The public key (32) inside a secret key (64)
+[global, bind = typed_gml]
+function sodium_sign_public_from_secret([type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Signed message = signature (64) + message: writes msg_size + SodiumSize.Signature bytes
+[global, bind = typed_gml]
+function sodium_sign([type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Checks a signed message and writes the message (signed_size - 64 bytes), or returns VerifyFailed
+[global, bind = typed_gml]
+function sodium_sign_open([type_hint=buffer] signed_msg : gmval, signed_offset : int32, signed_size : int32, [type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// The signature alone (64 bytes), kept apart from the message
+[global, bind = typed_gml]
+function sodium_sign_detached([type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// true when `signature` (64 bytes) is valid for the message and public key
+[global, bind = typed_gml]
+function sodium_sign_verify_detached([type_hint=buffer] signature : gmval, signature_offset : int32, [type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=buffer] public_key : gmval, public_offset : int32) : bool;
+
+// Streaming signatures (Ed25519ph, for large data): init, sodium_hash_update, then final_create or final_verify.
+// The signature differs from a one-shot signature of the same data. Both finals free the state.
+[global, bind = typed_gml]
+function sodium_sign_init() : int32;
+
+[global, bind = typed_gml]
+function sodium_sign_final_create(handle : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_sign_final_verify(handle : int32, [type_hint=buffer] signature : gmval, signature_offset : int32, [type_hint=buffer] public_key : gmval, public_offset : int32) : bool;
+
+// Text helpers: base64 (Original) detached signature of a UTF-8 text, and its check
+[global, bind = typed_gml]
+function sodium_sign_string(text : string, [type_hint=buffer] secret_key : gmval, secret_offset : int32) : string;
+
+[global, bind = typed_gml]
+function sodium_sign_verify_string(signature_base64 : string, text : string, [type_hint=buffer] public_key : gmval, public_offset : int32) : bool;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Key exchange (crypto_kx): two shared session keys from two key pairs
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sodium_kx_keypair([type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32) : int32;
+
+[global, bind = typed_gml]
+function sodium_kx_seed_keypair([type_hint=buffer] public_key : gmval, public_offset : int32, [type_hint=buffer] secret_key : gmval, secret_offset : int32, [type_hint=buffer] seed : gmval, seed_offset : int32) : int32;
+
+// The client's keys: rx (to decrypt what the server sends) and tx (to encrypt what it sends), 32 bytes each.
+// VerifyFailed when the server's public key is not acceptable.
+[global, bind = typed_gml]
+function sodium_kx_client_session_keys([type_hint=buffer] rx : gmval, rx_offset : int32, [type_hint=buffer] tx : gmval, tx_offset : int32, [type_hint=buffer] client_public : gmval, client_public_offset : int32, [type_hint=buffer] client_secret : gmval, client_secret_offset : int32, [type_hint=buffer] server_public : gmval, server_public_offset : int32) : int32;
+
+// The server's keys: its rx equals the client's tx and the other way round
+[global, bind = typed_gml]
+function sodium_kx_server_session_keys([type_hint=buffer] rx : gmval, rx_offset : int32, [type_hint=buffer] tx : gmval, tx_offset : int32, [type_hint=buffer] server_public : gmval, server_public_offset : int32, [type_hint=buffer] server_secret : gmval, server_secret_offset : int32, [type_hint=buffer] client_public : gmval, client_public_offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Key derivation (crypto_kdf, BLAKE2b): many subkeys from one master key
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sodium_kdf_keygen([type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// Subkey number `subkey_id` (0..2^53) of `subkey_size` bytes (16..64) for a `context` of exactly 8 ASCII characters
+// ("SaveFile", "Packets_"). Same inputs, same subkey.
+[global, bind = typed_gml]
+function sodium_kdf_derive_from_key([type_hint=buffer] out : gmval, out_offset : int32, subkey_size : int32, subkey_id : real, context : string, [type_hint=buffer] key : gmval, key_offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Secretstream (XChaCha20-Poly1305): encrypt large data or a stream as a series of chunks
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sodium_secretstream_keygen([type_hint=buffer] out : gmval, offset : int32) : int32;
+
+// Starts encrypting: writes the header (SodiumSize.SecretstreamHeader bytes; send it first) and returns a state
+// handle, or a negative SodiumError.
+[global, bind = typed_gml]
+function sodium_secretstream_init_push([type_hint=buffer] key : gmval, key_offset : int32, [type_hint=buffer] header : gmval, header_offset : int32) : int32;
+
+// Encrypts one chunk; writes msg_size + SodiumSize.SecretstreamOverhead bytes. Mark the last chunk with
+// SodiumStreamTag.Final.
+[global, bind = typed_gml]
+function sodium_secretstream_push(handle : int32, [type_hint=buffer] msg : gmval, msg_offset : int32, msg_size : int32, [type_hint=`SodiumStreamTag`] tag : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// Starts decrypting a stream that begins with `header`. Returns a state handle, or InvalidEncoding for a bad header.
+[global, bind = typed_gml]
+function sodium_secretstream_init_pull([type_hint=buffer] header : gmval, header_offset : int32, [type_hint=buffer] key : gmval, key_offset : int32) : int32;
+
+// Decrypts one chunk (in the order they were pushed); writes cipher_size - 17 bytes or returns VerifyFailed (changed,
+// missing, reordered or replayed chunk). The chunk's tag is then in sodium_secretstream_last_tag.
+[global, bind = typed_gml]
+function sodium_secretstream_pull(handle : int32, [type_hint=buffer] cipher : gmval, cipher_offset : int32, cipher_size : int32, [type_hint=buffer] out : gmval, out_offset : int32) : int32;
+
+// SodiumStreamTag of the last chunk pulled (or pushed) with this state; a negative SodiumError for a bad handle
+[global, bind = typed_gml]
+function sodium_secretstream_last_tag(handle : int32) : int32;
+
+// Moves the state to a new key now (both sides must do it at the same point)
+[global, bind = typed_gml]
+function sodium_secretstream_rekey(handle : int32) : int32;

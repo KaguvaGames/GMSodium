@@ -1,0 +1,18 @@
+sd_draw_header("Encrypted messages", "sodium_kx session keys + sodium_aead_encrypt (XChaCha20-Poly1305) with the sequence number as additional data.");
+var _x = 24, _y = 70;
+sd_ui_panel(_x, _y, 600, 112);
+sd_ui_text(_x + 10, _y + 6, "CLIENT", SD_COL_ACCENT);
+sd_ui_rows(_x + 10, _y + 30, [["public key", sodium_bin2hex(client_pk, 0, 32)], ["rx key", sd_hex_short(client_keys, 0, 32, 16)], ["tx key", sd_hex_short(client_keys, 32, 32, 16)]], 110, 470);
+sd_ui_panel(_x + 632, _y, 600, 112);
+sd_ui_text(_x + 642, _y + 6, "SERVER", SD_COL_ACCENT);
+sd_ui_rows(_x + 642, _y + 30, [["public key", sodium_bin2hex(server_pk, 0, 32)], ["rx key", sd_hex_short(server_keys, 0, 32, 16)], ["tx key", sd_hex_short(server_keys, 32, 32, 16)]], 110, 470);
+_y += 128;
+message = sd_ui_field(_x, _y, 600, "message from the client", message, "net_msg");
+if (sd_ui_button(_x + 620, _y + 22, 130, 32, "Send")) send();
+if (sd_ui_button(_x + 766, _y + 22, 230, 32, tamper ? "Tamper on the way: ON" : "Tamper on the way: OFF", tamper)) tamper = !tamper;
+if (sd_ui_button(_x + 1012, _y + 22, 220, 32, "Replay last packet") && packet >= 0) receive(packet);
+_y += 72;
+sd_ui_panel(_x, _y, 1232, 220);
+for (var _i = 0; _i < array_length(log_lines); _i++) sd_ui_text(_x + 10, _y + 8 + _i * 23, sd_fit(sd_display(log_lines[_i][0]), 1210), log_lines[_i][1] ? SD_COL_TEXT : SD_COL_BAD);
+_y += 234;
+_y = sd_ui_para(_x, _y, "Public keys can travel in the clear, but the client must know the REAL server key, or someone in the middle can swap it for theirs: ship the server's public key in the game. The server's secret key never leaves the server. Each packet carries a random 24-byte nonce (safe with XChaCha20) and a sequence number that is authenticated with the data, so a changed or replayed packet is dropped.", 1230);

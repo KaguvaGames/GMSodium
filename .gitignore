@@ -1,0 +1,9 @@
+# build trees
+**/source/out/
+**/source/build/
+output/
+# binaries built by CMake into the extension folder
+source/GMSodium_gml/extensions/GMSodium/*.pdb
+source/GMSodium_gml/extensions/GMSodium/*.lib
+source/GMSodium_gml/extensions/GMSodium/*.exp
+.DS_Store

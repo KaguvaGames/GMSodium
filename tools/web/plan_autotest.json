@@ -1,0 +1,9 @@
+{
+  "timeout": 240000,
+  "steps": [
+    {"until": "GMSD: checks", "timeout": 60000},
+    {"until": "RESULT=", "timeout": 180000},
+    {"shot": "end"},
+    {"eval": "JSON.stringify({ready: GMSodium_state.isReady(), handles: Object.keys(GMSodium_state.states).length, queue: GMSodium_state.queue.length})"}
+  ]
+}
