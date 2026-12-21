@@ -169,6 +169,11 @@ From `source/GMSodium_gml/extensions/GMSodium/source`:
 
 The built binaries are git-ignored; build them on each machine (they are in the working copy now).
 
+## Support
+
+GMSodium is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licence
 
 GMSodium: free to use, also in games you sell. Your game's credits must say "Uses GMSodium by Kaguva Games". See [LICENSE](LICENSE).
