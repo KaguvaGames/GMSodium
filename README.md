@@ -19,7 +19,7 @@ base64, constant-time compare.
 | Android | `libGMSodium.so` arm64-v8a 1.28 MB, armeabi-v7a 0.9 MB, x86_64 1.24 MB, 16 KB page aligned | **PASS** 177/177, async 6/6, demos PASS on arm64-v8a (Android 15 emulator, Mac mini); armeabi-v7a and x86_64 never run |
 | Pixel 9 (real phone, Android 17) | the same APK, arm64-v8a | **PASS** 177/177, async 6/6, demos PASS (2026-12-22) |
 | iOS | `GMSodium.xcframework` (device arm64, simulator arm64 + x86_64) | not run on the simulator: GameMaker 2024.14's runner stops at launch on the iOS 27 simulator ("UIScene life cycle is required") |
-| iPhone 13 (real phone) | the same xcframework, device arm64 | **PASS** 177/177 |
+| iPhone 13 (real phone) | the same xcframework, device arm64 | **PASS** 177/177 (2026-12-12) |
 | Linux x64 | `libGMSodium.so` 1.0 MB, built on Ubuntu 22.04 (needs glibc 2.34) | **PASS** 177/177, async 6/6, demos PASS (Ubuntu 24.04 VM); not run on 22.04 |
 
 Never tried: Android armeabi-v7a and x86_64 libraries, the iOS simulator, Linux on Ubuntu 22.04 itself, the touch
