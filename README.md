@@ -9,16 +9,21 @@ secret-key encryption (secretbox, AEAD XChaCha20-Poly1305, secretstream), public
 X25519), signatures (Ed25519, attached and detached, streaming), key exchange (kx), key derivation (kdf), hex and
 base64, constant-time compare.
 
-## Status (2026-12-12)
+## Status (2026-12-22)
 
 | Platform | Built | Autotest (177 checks + 6 callbacks + every demo page) |
 |---|---|---|
 | Windows x64 | `GMSodium.dll` 470 KB (VS 2022, runtime 2024.14.4.268) | **PASS** 177/177, async 6/6, demos PASS (windowspc) |
 | macOS | `libGMSodium.dylib` universal x86_64 + arm64, 1.6 MB | **PASS** 177/177, async 6/6, demos PASS (Mac mini) |
 | HTML5 | `GMSodium.js` 1.28 MB, **407 KB gzipped** | **PASS** 177/177, async 6/6, demos PASS (headless Edge on Windows) |
-| Android | `libGMSodium.so` arm64-v8a 1.28 MB, armeabi-v7a 0.9 MB, x86_64 1.24 MB, 16 KB page aligned | **PASS** 177/177, async 6/6, demos PASS on arm64-v8a (Android 15 emulator, Mac mini); armeabi-v7a and x86_64 never run; no real phone |
-| iOS | `GMSodium.xcframework` (device arm64, simulator arm64 + x86_64); the demo builds in Xcode for the simulator | not run: GameMaker 2024.14's runner stops at launch on the iOS 27 simulator ("UIScene life cycle is required"); needs a device or an older simulator |
+| Android | `libGMSodium.so` arm64-v8a 1.28 MB, armeabi-v7a 0.9 MB, x86_64 1.24 MB, 16 KB page aligned | **PASS** 177/177, async 6/6, demos PASS on arm64-v8a (Android 15 emulator, Mac mini); armeabi-v7a and x86_64 never run |
+| Pixel 9 (real phone, Android 17) | the same APK, arm64-v8a | **PASS** 177/177, async 6/6, demos PASS (2026-12-22) |
+| iOS | `GMSodium.xcframework` (device arm64, simulator arm64 + x86_64) | not run on the simulator: GameMaker 2024.14's runner stops at launch on the iOS 27 simulator ("UIScene life cycle is required") |
+| iPhone 13 (real phone) | the same xcframework, device arm64 | **PASS** 177/177 |
 | Linux x64 | `libGMSodium.so` 1.0 MB, built on Ubuntu 22.04 (needs glibc 2.34) | **PASS** 177/177, async 6/6, demos PASS (Ubuntu 24.04 VM); not run on 22.04 |
+
+Never tried: Android armeabi-v7a and x86_64 libraries, the iOS simulator, Linux on Ubuntu 22.04 itself, the touch
+layout in a phone's browser.
 
 The checks include known-answer vectors from RFC 8032 (Ed25519), RFC 7748 (X25519), RFC 4231 (HMAC), FIPS 180
 (SHA-2), the XChaCha20-Poly1305 draft, the NaCl secretbox/box vector and libsodium's own tests, plus vectors made by
@@ -132,7 +137,7 @@ autocomplete through `GMSodium_API`).
 Run the autotest with the `Autotest` config, the `-autotest` argument or the `GMSODIUM_AUTOTEST=1` environment
 variable: it runs every check, visits every page, writes `gmsodium_autotest_log.txt` in the save folder (and `GMSD:`
 lines to the debug output / browser console) and ends with `done RESULT=PASS`. Scripts: `tools/windows/sd_task.ps1`
-(windowspc), `tools/mac/sd_run_mac.sh`, `tools/mac/sd_ios_sim.sh`, `tools/windows/sd_apk.ps1 -Autotest` + `tools/mac/sd_run_emu.sh`
+(windowspc), `tools/mac/sd_run_mac.sh`, `tools/mac/sd_ios_sim.sh`, `tools/windows/sd_apk.ps1 -Autotest` + `tools/mac/sd_run_emu.sh`, `tools/windows/sd_run_pixel.sh` (a real Android phone over adb)
 (Android emulator), `tools/web/run_web.sh` (laptop, headless Edge).
 
 ## Web size
