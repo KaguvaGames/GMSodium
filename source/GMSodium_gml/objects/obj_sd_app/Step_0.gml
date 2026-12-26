@@ -39,6 +39,14 @@ switch (autotest_state)
             var _bad = log_results(_res);
             autotest_failed += _bad;
             global.sd_autotest_log($"checks: {array_length(_res) - _bad} passed, {_bad} failed, {array_length(_res)} total ({round(_ms)} ms)");
+            // speed test: GMSODIUM_BENCH=1 or -bench (scr_sd_bench)
+            var _bench = environment_get_variable("GMSODIUM_BENCH") != "";
+            for (var _pi = 0; _pi < parameter_count(); _pi++) if (parameter_string(_pi) == "-bench") _bench = true;
+            if (_bench)
+            {
+                var _bl = sd_bench();
+                for (var _bi = 0; _bi < array_length(_bl); _bi++) global.sd_autotest_log(_bl[_bi]);
+            }
             sd_start_async_checks();
             autotest_state = 1;
             autotest_timer = 0;

@@ -1,6 +1,6 @@
 # Builds the GMSodium demo with Igor and runs its autotest (GMSODIUM_AUTOTEST=1). Must run in the desktop session
 # (see mm_task.ps1). Usage: sd_run.ps1 -Root <repo folder> -Work <scratch folder>
-param([string]$Root = (Resolve-Path "$PSScriptRoot\..\..").Path, [string]$Work = 'C:\gmx\gmsodium\work')
+param([string]$Root = (Resolve-Path "$PSScriptRoot\..\..").Path, [string]$Work = 'C:\gmx\gmsodium\work', [switch]$Bench)
 $ErrorActionPreference = 'Continue'
 $proj = "$Root\source\GMSodium_gml\GMSodium.yyp"
 $out = "$Work\out"
@@ -33,6 +33,7 @@ $save = Join-Path $env:LOCALAPPDATA 'GMSodium'
 Get-ChildItem $save -Filter "gmsodium_autotest_*" -ErrorAction SilentlyContinue | Remove-Item -Force
 Remove-Item (Join-Path $save "gmsodium_demo_save.txt") -ErrorAction SilentlyContinue
 $env:GMSODIUM_AUTOTEST = '1'
+if ($Bench) { $env:GMSODIUM_BENCH = '1' }   # speed test lines (BENCH ...) in the autotest log
 $env:GMSODIUM_TRACE = "1"
 Remove-Item (Join-Path $save "gmsodium_trace.txt") -ErrorAction SilentlyContinue
 $p = Start-Process -FilePath $runner -ArgumentList "-game `"$bin\data.win`" -debugoutput `"$out\runner.log`"" -WorkingDirectory $bin -PassThru

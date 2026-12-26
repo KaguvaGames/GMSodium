@@ -46,6 +46,7 @@
     {"id":{"name":"rm_sd_tests","path":"rooms/rm_sd_tests/rm_sd_tests.yy",},},
     {"id":{"name":"scr_sd_ui","path":"scripts/scr_sd_ui/scr_sd_ui.yy",},},
     {"id":{"name":"scr_sd_checks","path":"scripts/scr_sd_checks/scr_sd_checks.yy",},},
+    {"id":{"name":"scr_sd_bench","path":"scripts/scr_sd_bench/scr_sd_bench.yy",},},
     {"id":{"name":"scr_sd_vectors","path":"scripts/scr_sd_vectors/scr_sd_vectors.yy",},},
   ],
   "resourceType":"GMProject",

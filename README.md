@@ -30,6 +30,24 @@ The checks include known-answer vectors from RFC 8032 (Ed25519), RFC 7748 (X2551
 libsodium.js, Node's OpenSSL and Python's hashlib (`tools/vectors/gen_vectors.js`). Ciphertexts, sealed boxes, password
 hashes and secretstreams made by libsodium.js open natively, which checks that web and native agree.
 
+## Speed
+
+Windows PC (Intel Core i7-7700HQ, 2017), VM build, runtime 2024.14.4.268. Median of 7 rounds after a warm-up, keys made at
+run time.
+Lower is faster. Times include the GML call. GameMaker has no built-in encryption or signing, so only hashing has a
+GameMaker column.
+
+| Case | GMSodium | GameMaker |
+|---|---|---|
+| Encrypt + decrypt a 1 MB save | 4.2 ms (XSalsa20-Poly1305) | no built-in |
+| Hash 1 MB | BLAKE2b 1.2 ms, SHA-256 6.4 ms | `buffer_sha1` 5.7 ms, `buffer_md5` 3.8 ms (both broken for security) |
+| Sign / verify a 1 KB message | 0.07 ms / 0.17 ms (Ed25519) | no built-in |
+| Encrypt + decrypt a 100-byte packet | 0.011 ms (XChaCha20-Poly1305) | no built-in |
+| Hash a password | 121 ms (Argon2id, Interactive: slow on purpose) | no built-in |
+
+Repeat it with `GMSODIUM_BENCH=1` (or `-bench`) next to the autotest; on windowspc: `tools/windows/sd_task.ps1 -Bench`.
+The code is `scr_sd_bench`; its lines start with `BENCH` in the autotest log.
+
 ## Quick start
 
 ```gml
