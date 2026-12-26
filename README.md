@@ -9,11 +9,25 @@ secret-key encryption (secretbox, AEAD XChaCha20-Poly1305, secretstream), public
 X25519), signatures (Ed25519, attached and detached, streaming), key exchange (kx), key derivation (kdf), hex and
 base64, constant-time compare.
 
+## When to use it
+
+**A good choice for:**
+
+- Signed saves and messages, so your game or server notices when somebody changed them.
+- Encrypting data with a modern method: 1 MB is locked and opened again in 4.2 ms on our Windows PC.
+- Storing password hashes safely, the same way on every platform.
+
+**Better with something else:**
+
+- Finding out if a file was damaged by accident: GameMaker's buffer_md5 or buffer_sha1 is enough, but not for security.
+- Stopping a player from cheating on their own device: the key is in the game, so let a server decide what matters.
+- Small web games: it adds 407 KB before the first frame, and normal https addresses already protect what you send.
+
 ## Status (2026-12-22)
 
 | Platform | Built | Autotest (177 checks + 6 callbacks + every demo page) |
 |---|---|---|
-| Windows x64 | `GMSodium.dll` 470 KB (VS 2022, runtime 2024.14.4.268) | **PASS** 177/177, async 6/6, demos PASS (windowspc) |
+| Windows x64 | `GMSodium.dll` 470 KB (VS 2022, runtime 2024.14.4.268) | **PASS** 177/177, async 6/6, demos PASS (Windows PC) |
 | macOS | `libGMSodium.dylib` universal x86_64 + arm64, 1.6 MB | **PASS** 177/177, async 6/6, demos PASS (Mac mini) |
 | HTML5 | `GMSodium.js` 1.28 MB, **407 KB gzipped** | **PASS** 177/177, async 6/6, demos PASS (headless Edge on Windows) |
 | Android | `libGMSodium.so` arm64-v8a 1.28 MB, armeabi-v7a 0.9 MB, x86_64 1.24 MB, 16 KB page aligned | **PASS** 177/177, async 6/6, demos PASS on arm64-v8a (Android 15 emulator, Mac mini); armeabi-v7a and x86_64 never run |
@@ -45,7 +59,7 @@ GameMaker column.
 | Encrypt + decrypt a 100-byte packet | 0.011 ms (XChaCha20-Poly1305) | no built-in |
 | Hash a password | 121 ms (Argon2id, Interactive: slow on purpose) | no built-in |
 
-Repeat it with `GMSODIUM_BENCH=1` (or `-bench`) next to the autotest; on windowspc: `tools/windows/sd_task.ps1 -Bench`.
+Repeat it with `GMSODIUM_BENCH=1` (or `-bench`) next to the autotest; on Windows: `tools/windows/sd_task.ps1 -Bench`.
 The code is `scr_sd_bench`; its lines start with `BENCH` in the autotest log.
 
 ## Quick start
@@ -155,7 +169,7 @@ autocomplete through `GMSodium_API`).
 Run the autotest with the `Autotest` config, the `-autotest` argument or the `GMSODIUM_AUTOTEST=1` environment
 variable: it runs every check, visits every page, writes `gmsodium_autotest_log.txt` in the save folder (and `GMSD:`
 lines to the debug output / browser console) and ends with `done RESULT=PASS`. Scripts: `tools/windows/sd_task.ps1`
-(windowspc), `tools/mac/sd_run_mac.sh`, `tools/mac/sd_ios_sim.sh`, `tools/windows/sd_apk.ps1 -Autotest` + `tools/mac/sd_run_emu.sh`, `tools/windows/sd_run_pixel.sh` (a real Android phone over adb)
+(Windows), `tools/mac/sd_run_mac.sh`, `tools/mac/sd_ios_sim.sh`, `tools/windows/sd_apk.ps1 -Autotest` + `tools/mac/sd_run_emu.sh`, `tools/windows/sd_run_pixel.sh` (a real Android phone over adb)
 (Android emulator), `tools/web/run_web.sh` (laptop, headless Edge).
 
 ## Web size
