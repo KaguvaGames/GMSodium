@@ -208,11 +208,11 @@ The built binaries are git-ignored; build them on each machine (they are in the 
 
 ## Support
 
-GMSodium is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMSodium is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licence
 
-GMSodium: free to use, also in games you sell. Your game's credits must say "Uses GMSodium by Kaguva Games". See [LICENSE](LICENSE).
+GMSodium: free to use, also in games you sell. Your game's credits must say "Uses GMSodium by Kaguva". See [LICENSE](LICENSE).
 libsodium: ISC, (c) Frank Denis (`third_party/libsodium/LICENSE`). libsodium.js: ISC,
 (c) Ahmad Ben Mrad, Frank Denis, Ryan Lester (`third_party/libsodium.js/LICENSE`, also at the top of `GMSodium.js`).
